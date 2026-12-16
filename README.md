@@ -336,6 +336,8 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 ## Additional Documentation
 
 - [docs/API.md](docs/API.md) — full API reference with request/response examples
+- [docs/CONFIG_REFERENCE.md](docs/CONFIG_REFERENCE.md) — settings, environment loading and startup validation
+- [docs/IDEMPOTENCY.md](docs/IDEMPOTENCY.md) — `Idempotency-Key` scope, TTL and conflict semantics
 - [docs/STELLAR_INTEGRATION.md](docs/STELLAR_INTEGRATION.md) — Soroban contract integration and payment flow
 - [docs/WEBHOOK_INTEGRATION.md](docs/WEBHOOK_INTEGRATION.md) — webhook signing, delivery, and retry
 - [docs/BLOCK_POLLER.md](docs/BLOCK_POLLER.md) — block polling, sanitization, rate limits, and backoff
