@@ -390,6 +390,10 @@ def _warn_on_excessive_fanout(db: Session) -> None:
 def create_webhook(payload: WebhookCreate, current_user=Depends(require_admin), db: Session = Depends(get_db)):
     # Checked before the SSRF lookup so a registration that is going to be
     # rejected does not cost a DNS resolution.
+    """Register a webhook endpoint and its subscribed events.
+
+    Requires the admin role.
+    """
     _enforce_webhook_registration_cap(db)
     url = str(payload.url)
     resolved_ips = validate_webhook_url(url)
@@ -481,6 +485,10 @@ def list_webhooks(
 
 @router.get("/{webhook_id}", response_model=WebhookResponse)
 def get_webhook(webhook_id: UUID, current_user=Depends(require_admin), db: Session = Depends(get_db)):
+    """Return one webhook by id.
+
+    Requires the admin role.
+    """
     webhook = _get_webhook_or_404(db, webhook_id)
     return _serialize_webhook(webhook)
 

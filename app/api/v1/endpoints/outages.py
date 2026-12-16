@@ -82,6 +82,10 @@ def list_violations(
     current_user=Depends(require_engineer),
     db: Session = Depends(get_db),
 ):
+    """List SLA violations.
+
+    Requires the engineer role.
+    """
     repo = OutageRepository(db)
     return repo.list_violations(page=page, page_size=page_size)
 
@@ -173,6 +177,10 @@ def list_outages(
 
 @router.get("/{outage_id}", response_model=Outage)
 def get_outage(outage_id: str, current_user=Depends(require_engineer), db: Session = Depends(get_db)):
+    """Return one outage by id.
+
+    Requires the engineer role.
+    """
     repo = OutageRepository(db)
     outage = repo.get(outage_id)
     if not outage:
@@ -184,6 +192,10 @@ def get_outage(outage_id: str, current_user=Depends(require_engineer), db: Sessi
 def create_outage(payload: OutageCreate, current_user=Depends(require_engineer), db: Session = Depends(get_db)):
     # Creation is idempotent when the same outage payload is submitted again.
     # Duplicate outage payloads are detected and the existing outage is returned.
+    """Create an outage.
+
+    Requires the engineer role.
+    """
     repo = OutageRepository(db)
     try:
         outage = repo.create(payload)
@@ -446,6 +458,10 @@ def _import_response(
 def update_outage(
     outage_id: str, payload: OutageUpdate, current_user=Depends(require_engineer), db: Session = Depends(get_db)
 ):
+    """Update an outage.
+
+    Requires the engineer role.
+    """
     repo = OutageRepository(db)
     existing = repo.get(outage_id)
     if not existing:
@@ -486,6 +502,10 @@ def patch_outage(
 
 @router.delete("/{outage_id}")
 def delete_outage(outage_id: str, current_user=Depends(require_admin), db: Session = Depends(get_db)):
+    """Delete an outage.
+
+    Requires the admin role.
+    """
     repo = OutageRepository(db)
     existing = repo.get(outage_id)
     if not existing:

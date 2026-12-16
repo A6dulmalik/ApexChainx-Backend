@@ -106,6 +106,10 @@ def create_api_key_endpoint(
     current_user: AuthUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    """Create an API key. The raw key is returned only in this response.
+
+    Requires the admin role.
+    """
     orm, raw_key = create_api_key(
         db=db,
         name=payload.name,
@@ -136,6 +140,10 @@ def list_api_keys_endpoint(
     current_user: AuthUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    """List API keys with their status (active, expired or revoked).
+
+    Requires the admin role.
+    """
     keys = list_api_keys(db)
     items = [
         ApiKeyItem(
@@ -159,6 +167,10 @@ def revoke_api_key_endpoint(
     current_user: AuthUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    """Revoke an API key, or 404 if it cannot be found.
+
+    Requires the admin role.
+    """
     success = revoke_key(db, key_id)
     if not success:
         raise CodedHTTPException(
