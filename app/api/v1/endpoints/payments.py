@@ -165,6 +165,10 @@ def export_payments(
 
 @router.get("/ping")
 def payments_ping():
+    """Check that the payments router responds.
+
+    No authentication.
+    """
     return {"message": "payments ok"}
 
 
@@ -298,6 +302,10 @@ def retry_now(
 
 @router.get("/{transaction_id}/history", response_model=list[dict[str, Any]])
 def get_payment_history(transaction_id: str, current_user=Depends(require_engineer), db: Session = Depends(get_db)):
+    """List the audit entries for reconcile and retry actions on a payment.
+
+    Requires the engineer role.
+    """
     repo = PaymentRepository(db)
     if not repo.get(transaction_id):
         raise CodedHTTPException(status_code=404, detail="Payment not found")
@@ -328,6 +336,10 @@ def get_payment_reconciliation_history(
 
 @router.get("/{transaction_id}", response_model=PaymentTransaction)
 def get_payment(transaction_id: str, current_user=Depends(require_engineer), db: Session = Depends(get_db)):
+    """Return one payment by its transaction id, or 404.
+
+    Requires the engineer role.
+    """
     repo = PaymentRepository(db)
     payment = repo.get(transaction_id)
     if not payment:
@@ -343,6 +355,10 @@ class ReconcileRequest(BaseModel):
 def reconcile_payment(
     transaction_id: str, payload: ReconcileRequest, current_user=Depends(require_admin), db: Session = Depends(get_db)
 ):
+    """Set a payment status. Refused transitions return 422.
+
+    Requires the admin role.
+    """
     repo = PaymentRepository(db)
     existing = repo.get(transaction_id)
     if not existing:
@@ -377,6 +393,10 @@ def reconcile_payment(
 
 @router.post("/{transaction_id}/retry", response_model=PaymentTransaction)
 def retry_payment(transaction_id: str, current_user=Depends(require_engineer), db: Session = Depends(get_db)):
+    """Move a failed payment back to pending. 409 once the retry limit is reached.
+
+    Requires the engineer role.
+    """
     repo = PaymentRepository(db)
     existing = repo.get(transaction_id)
     if not existing:

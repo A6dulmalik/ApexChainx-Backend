@@ -1,3 +1,9 @@
+"""Payment persistence and settlement flow.
+
+The settlement service lives here (there is no ``payment_service.py``). See
+``docs/PAYMENT_SETTLEMENT.md`` for states, reconciliation and recovery.
+"""
+
 import builtins
 from datetime import UTC, datetime
 from uuid import uuid4

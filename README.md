@@ -497,6 +497,9 @@ it `false` and provide Redis URLs.
 
 All payment amounts are denominated in USDC on the Stellar network.
 
+See [docs/PAYMENT_SETTLEMENT.md](docs/PAYMENT_SETTLEMENT.md) for payment states and recovery. SLA rules are documented in
+`app/services/sla_service.py` and the webhook contract in `app/services/webhook_service.py`.
+
 
 The `payments` and `wallets` domains handle SLA-triggered financial settlements:
 

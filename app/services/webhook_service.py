@@ -1,3 +1,37 @@
+"""Webhook delivery contract.
+
+Events: ``sla.violation``, ``sla.warning``, ``sla.resolved``. The body is
+``{"schema_version": "1", "event": ..., "timestamp": ..., "data": {...}}``.
+
+Headers on each attempt: ``X-Webhook-Event``, ``X-Webhook-Delivery-ID``,
+``X-Webhook-Timestamp``, ``X-Correlation-ID``, ``Content-Type`` and, when the
+webhook has a secret, ``X-Webhook-Signature`` (``sha256=<hex>``) with
+``X-Webhook-Signature-Version``. Version 2 signs ``{timestamp}.{body}``; see
+``app/services/webhook_signing.py``. ``traceparent`` is added inside a trace.
+
+Success is any 2xx. Redirects, other statuses, timeouts and connection errors
+are failures.
+
+Retries: the delay before retry ``n`` (from 0) is
+``min(WEBHOOK_RETRY_BASE_DELAYS[n] * 2**n, WEBHOOK_RETRY_MAX_DELAY_SECONDS)``
+with jitter (``WEBHOOK_RETRY_JITTER``). The number of retries is limited by both
+the webhook's ``max_retries`` (0 is treated as 3) and the length of the delay
+list. After that the delivery is ``dead_letter`` and can be replayed. A beat
+task sweeps due retries every 60 seconds.
+
+Idempotency: delivery is at least once. Receivers should deduplicate on
+``X-Webhook-Delivery-ID``. The body ``timestamp`` stays the same across retries;
+``X-Webhook-Timestamp`` changes on each attempt.
+
+Known limitations in the current code:
+
+* A delivery deferred by an open circuit breaker is left in ``breaker_open``.
+  ``dispatch_delivery`` only claims ``pending`` or ``retrying`` rows, so the
+  sweep does not send it again.
+* If URL validation raises during an attempt, the delivery stays in
+  ``sending``.
+"""
+
 import json
 import logging
 import random

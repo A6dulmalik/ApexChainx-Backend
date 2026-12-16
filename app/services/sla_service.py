@@ -1,3 +1,44 @@
+"""SLA orchestration and domain rules.
+
+There are two SLA calculations. Do not mix them up.
+
+1. Per outage (``app/services/sla/sla_calculator.py``), used when an outage is
+   resolved and the only one that leads to a payment:
+
+   ===========  ==================  =====================  ============
+   severity     threshold_minutes   penalty_per_minute     reward_base
+   ===========  ==================  =====================  ============
+   critical     15                  100                    750
+   high         30                  50                     750
+   medium       60                  25                     750
+   low          120                 10                     600
+   ===========  ==================  =====================  ============
+
+   These are the built-in values; ``app/services/sla/config.py`` can publish
+   new ones.
+
+   * ``mttr > threshold``: violated, ``amount = -(mttr - threshold) * penalty_per_minute``.
+   * ``mttr <= threshold`` (equal counts as met): ``ratio = mttr * 100 // threshold``;
+     multiplier is 200% if ratio < 50 (exceptional), 150% if ratio < 75
+     (excellent), otherwise 100% (good).
+     ``amount = reward_base * multiplier // 100``.
+   * All arithmetic is integer; divisions round down.
+
+2. Per device and period (``compute_device_sla`` below), a report only:
+
+   * Period is ``YYYY-MM`` or ``YYYY-QN``; outages are selected by ``created_at``.
+   * MTTR is the mean of ``resolved_at - detected_at`` in minutes; unresolved
+     outages count up to now.
+   * Availability is ``(period_minutes - downtime) / period_minutes * 100``,
+     floored at 0. Both values are rounded to 2 decimals.
+   * Violated if availability < 99.9 or MTTR > 60 (defaults).
+   * No outages means 100% availability and not violated.
+   * Results are cached by device and period only, so a cached result can be
+     returned even when different thresholds are passed.
+
+Example: ``compute_device_sla(db, "site-001", "2026-03")``.
+"""
+
 from __future__ import annotations
 
 import logging
