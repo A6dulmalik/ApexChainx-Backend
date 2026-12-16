@@ -135,6 +135,54 @@ Configuration flags:
 
 ---
 
+## Secret Handling
+
+- Never commit `.env`. `.env.example` holds placeholders only.
+- Outside `local` and `test`, startup requires a non-default `SECRET_KEY` of at least 32 characters,
+  `PAYMENT_WEBHOOK_SECRET`, and a Fernet `WEBHOOK_SECRET_ENCRYPTION_KEY`.
+- Generate values with:
+
+```bash
+openssl rand -hex 32
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+- Outbound webhook signing secrets are encrypted at rest. Inject Stellar secret keys at runtime only.
+- Changing `WEBHOOK_SECRET_ENCRYPTION_KEY` makes previously encrypted secrets unreadable unless you re-encrypt them.
+
+## Webhook Signature Verification
+
+### Deliveries we send to you
+
+Current version is 2: `HMAC-SHA256(secret, "{X-Webhook-Timestamp}.{raw body}")`, sent as
+`X-Webhook-Signature: sha256=<hex>` with `X-Webhook-Signature-Version: 2`. Version 1 signs the body only and
+has no replay protection.
+
+```python
+import hashlib, hmac
+from datetime import UTC, datetime
+
+def verify(secret: str, body: bytes, headers: dict) -> bool:
+    timestamp = headers["X-Webhook-Timestamp"]
+    expected = "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    sent_at = datetime.fromisoformat(timestamp)
+    fresh = abs((datetime.now(UTC) - sent_at).total_seconds()) <= 300
+    return fresh and hmac.compare_digest(expected, headers["X-Webhook-Signature"])
+```
+
+Use the raw bytes, not re-serialised JSON, and deduplicate on `X-Webhook-Delivery-ID`.
+After a secret rotation, new attempts are signed with the new secret only, so update receivers promptly.
+
+### Payment provider callbacks we receive
+
+`POST /api/v1/payments/provider-callback` expects `X-Webhook-Signature` to be the bare hex digest
+(no `sha256=` prefix) of `HMAC-SHA256(PAYMENT_WEBHOOK_SECRET, "{transaction_id}:{status}:{nonce}")`.
+A nonce is mandatory (`X-Callback-Nonce` header or `nonce` field); a reused one gets 409.
+
+```bash
+printf '%s' "$TX_ID:confirmed:$NONCE" | openssl dgst -sha256 -hmac "$PAYMENT_WEBHOOK_SECRET"
+```
+
 ## Bug Bounty
 
 There is currently no paid bug bounty programme. We do publicly credit all reporters who responsibly disclose valid vulnerabilities (unless anonymity is requested).

@@ -385,6 +385,9 @@ If you discover a security vulnerability:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branch conventions, commit style, and PR process.
 
+See also [SECURITY.md](SECURITY.md) for reporting and webhook verification, [.env.example](.env.example) for every
+setting, and [alembic/README.md](alembic/README.md) for migrations.
+
 All contributions must target a feature branch. Direct pushes to  are not accepted.
 
 ## Additional Documentation

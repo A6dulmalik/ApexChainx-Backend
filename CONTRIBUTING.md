@@ -273,6 +273,32 @@ Then open a pull request on GitHub with:
 - **Testing notes** (how you tested the changes)
 - **Related issue**: `Closes #123` or `Fixes #456`
 
+### Backend checks that match CI
+
+Pull requests run `.github/workflows/pr.yml` on Python 3.11 with PostgreSQL 16. Run the same steps before pushing:
+
+```bash
+pip install -e ".[dev]"
+ruff check app tests
+ruff format --check app tests
+mypy app
+python scripts/lint_migrations.py
+python scripts/lint_test_filenames.py
+alembic upgrade head
+ENVIRONMENT=test CELERY_TASK_ALWAYS_EAGER=true USE_REDIS_RATE_LIMITER=false \
+  pytest tests --ignore=tests/benchmarks --ignore=tests/chaos --ignore=tests/properties
+```
+
+CI also sets `SECRET_KEY`, `WEBHOOK_SECRET_ENCRYPTION_KEY`, `DATABASE_URL` and `WEBHOOK_URL_VALIDATOR_BYPASS=true`.
+The property, benchmark and chaos suites run nightly, not on pull requests.
+
+**Branches and pull requests**
+
+- Branch from `main` with a prefix such as `feat/`, `fix/` or `docs/`; never push to `main` directly.
+- Link the issue with `Closes #<number>` and say what you did not run or test.
+- A schema change needs an Alembic migration ([alembic/README.md](alembic/README.md)).
+- A new setting must be added to `.env.example`, or `tests/test_env_example_completeness.py` fails.
+
 ## 🎨 Code Style Guidelines
 
 ### Frontend (TypeScript/React)
