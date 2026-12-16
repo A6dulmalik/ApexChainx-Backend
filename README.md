@@ -400,6 +400,8 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 - [docs/BLOCK_POLLER.md](docs/BLOCK_POLLER.md) — block polling, sanitization, rate limits, and backoff
 - [docs/CODEX_CONTEXT.md](docs/CODEX_CONTEXT.md) — contributor context and session inventory
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) — high-level project positioning and goals
+- [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — tables and relationships
+- [app/tasks/README.md](app/tasks/README.md) — Celery worker, beat schedule and retries
 
 ## Tests
 
@@ -435,6 +437,70 @@ pytest tests/test_outage_lifecycle.py -v
 |-----------|------|-----------|
 | Correlation ID | `app/middleware/correlation.py` | Injects `X-Correlation-ID` header on every request and response |
 | Payload size guard | `app/middleware/payload_size.py` | Enforces a cumulative payload size limit; rejects oversized requests |
+
+## Error responses
+
+Errors use `application/problem+json`. Read `status` and `error_code`; `detail` is for humans.
+Every response carries `X-Correlation-ID`, so quote it when reporting a problem.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Payment not found",
+  "correlation_id": "...",
+  "error_code": "not_found"
+}
+```
+
+| Status | Default `error_code` |
+|--------|----------------------|
+| 400 | `validation_error` |
+| 401 | `unauthorized` (login failures use `invalid_credentials`) |
+| 403 | `forbidden` |
+| 404 | `not_found` |
+| 409 | `conflict` |
+| 413 | `payload_too_large` |
+| 415 | `unsupported_media_type` |
+| 422 | `unprocessable_entity` |
+| 429 | `rate_limited` |
+| 500 | `internal_error` |
+| 503 | `service_unavailable` |
+
+The shape varies slightly by source:
+
+- Request validation failures (422) have `errors[]` with `pointer`, `type` and `message`, and no `error_code`.
+- When an endpoint raises a structured detail (for example a refused payment transition), `detail` is
+  `"Request failed."`, the data is in `errors[]`, and there is no `error_code`.
+- Domain errors and database conflicts use a `https://developer.apexchainx.io/errors/{status}` value for `type`.
+
+The full code registry is in [docs/ERROR_CODES.md](docs/ERROR_CODES.md).
+
+## Observability
+
+**Logs** go to stdout. Set `LOG_LEVEL` (default `INFO`) and `LOG_FORMAT=json` for JSON lines with `timestamp`,
+`level`, `logger`, `message`, `correlation_id` and, for exceptions, `exception`. Export these in the shell; they are not `.env` keys.
+
+**Tracing** uses OpenTelemetry (FastAPI, SQLAlchemy, httpx and Redis). Set `OTEL_EXPORTER_OTLP_ENDPOINT`
+(and optionally `OTEL_EXPORTER_OTLP_HEADERS`) to export over OTLP gRPC; otherwise spans print to the console.
+Sampling is 1% when `ENVIRONMENT` is `staging`, `prod` or `production`, and 100% elsewhere.
+
+**Metrics** need an engineer token:
+
+```bash
+curl -s -H "Authorization: Bearer $ACCESS_TOKEN" http://localhost:8000/api/v1/metrics             # JSON
+curl -s -H "Authorization: Bearer $ACCESS_TOKEN" http://localhost:8000/api/v1/metrics/prometheus  # Prometheus text
+```
+
+**Health** endpoints need no token:
+
+| Endpoint | Meaning |
+|----------|---------|
+| `GET /health/liveness` | The process is up. |
+| `GET /health/readiness` | 503 if the database or Redis is down; 200 with `warn` for a busy pool, a large webhook dead-letter queue, or audit database or revocation store trouble. |
+| `GET /api/v1/indexer/health` | Transaction indexer lag; see [docs/TX_INDEXER.md](docs/TX_INDEXER.md). |
+| `GET /health` | Deprecated; redirects (308) to liveness. |
 
 ## Analytics and Exports
 
