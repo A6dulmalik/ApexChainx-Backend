@@ -91,6 +91,36 @@ so a typo cannot silently turn the indexer into a tight retry loop.
 * `HorizonPaymentSource` reads `STELLAR_HORIZON_URL` from the environment (see
   `docs/STELLAR_INTEGRATION.md`) and is inert unless the indexer is scheduled.
 
+## Troubleshooting
+
+The Celery task `app.tasks.tx_indexer_tasks.index_transactions` runs one pass from the cursor you give it.
+It is **not** on the beat schedule, so nothing is indexed until something invokes it. It reads
+`TX_INDEXER_HORIZON_URL` and returns `fetched`, `stored`, `skipped` and `cursor`.
+
+### Missed payments
+
+1. Check the probe: `curl -s http://localhost:8000/api/v1/indexer/health`. `degraded` with `no_successful_run`
+   usually means the task was never scheduled.
+2. Check that your scheduler saves the returned `cursor` and passes it to the next pass. With no cursor,
+   each pass starts from the default start of the Horizon stream.
+3. A pass reads one page. Run further passes until `fetched` is 0 to catch up.
+
+### Replaying a range
+
+Run a pass with an older `paging_token` as the cursor:
+
+```bash
+celery -A app.tasks.celery_app call app.tasks.tx_indexer_tasks.index_transactions --args='["<paging_token>"]'
+```
+
+This needs a running worker and `CELERY_TASK_ALWAYS_EAGER=false`. Keep passing the returned `cursor` until you
+reach the point you had already indexed.
+
+### Why replay is safe
+
+Rows are inserted with `ON CONFLICT (transaction_hash) DO NOTHING`, so re-reading a page does not duplicate
+payments. It also does not update a row that already exists: replay fills gaps, it does not repair bad rows.
+
 ## Health probe (#714)
 
 `GET /api/v1/indexer/health` reports whether the stream is actually being
