@@ -39,4 +39,4 @@ so tasks should be safe to run twice. Results expire after 24 hours.
 
 Task retries cover unexpected errors while running the task. A receiver that answers with an error is handled
 separately, through the delivery's `next_retry_at` and the 60 second sweep
-(see the docstring in `app/services/webhook_service.py`). For the SLA tasks, check the decorators in `sla_tasks.py`.
+(see `app/services/webhook_service.py`). For the SLA tasks, check the decorators in `sla_tasks.py`.
