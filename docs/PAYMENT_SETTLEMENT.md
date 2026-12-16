@@ -26,7 +26,7 @@ Any other change is refused with 422. `confirmed` is final.
 
 | Source | Endpoint or task | Notes |
 |--------|------------------|-------|
-| Provider | `POST /api/v1/payments/provider-callback` | Signed, nonce required; see `SECURITY.md` |
+| Provider | `POST /api/v1/payments/provider-callback` | HMAC signed, nonce required; see `provider_callback` in `payments.py` |
 | Admin | `POST /api/v1/payments/{id}/reconcile` | Body `{"status": "confirmed"}` or `"failed"` |
 | Block poller | `poll_stellar_blocks` | Confirms pending rows whose hash closed on Horizon; off by default |
 
