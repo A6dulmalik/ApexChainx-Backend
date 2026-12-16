@@ -235,6 +235,61 @@ The backend will be available at:
 | Readiness | `http://localhost:8000/health/readiness` |
 | Legacy health | `http://localhost:8000/health` |
 
+### Minimal local run with smoke test
+
+This path was written from the code and configuration; adjust if your machine differs.
+
+1. Create the database named in `DATABASE_URL` (for example `createdb apexchainx`) and start Redis.
+2. In `.env`, keep `ENVIRONMENT=local` and point `DATABASE_URL` at your database.
+   `CELERY_TASK_ALWAYS_EAGER=true` (the value in `.env.example`) means no worker is needed.
+3. Migrate and start:
+
+```bash
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+4. In a second terminal:
+
+```bash
+curl -s http://localhost:8000/health/liveness
+# {"status":"ok","timestamp":"..."}
+curl -s http://localhost:8000/health/readiness
+# 200 with "status":"ok" (or "warn"); 503 with "status":"down" if Postgres or Redis is unreachable
+```
+
+`.env` may only contain settings declared in `app/core/config.py`: unknown keys stop startup.
+`LOG_LEVEL`, `LOG_FORMAT` and `OTEL_*` are read from the process environment, so export them in your shell instead.
+
+## Authentication
+
+All API routes are under `/api/v1`. Sign in with email and password to get a bearer token.
+
+```bash
+# Register (always creates an engineer). Passwords need 8+ characters with
+# upper and lower case letters, a digit and a special character.
+curl -s -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@example.com","password":"<your-password>","full_name":"Dev User"}'
+
+curl -s -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"dev@example.com","password":"<your-password>"}'
+# {"access_token":"...","refresh_token":"...","token_type":"bearer","expires_in":3600,"user":{...}}
+
+curl -s http://localhost:8000/api/v1/auth/me -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+- Renew with `POST /api/v1/auth/refresh` and body `{"refresh_token":"..."}`; end the session with `POST /api/v1/auth/logout`.
+- Roles are matched exactly. An endpoint that requires `engineer` rejects an `admin` token with 403, and the reverse.
+- Public registration cannot create an admin. Existing admins use `POST /api/v1/auth/admin/users`; for the first one in a
+  local database, run `UPDATE users SET role = 'admin' WHERE email = 'dev@example.com';` and log in again.
+- Login, register and refresh are rate limited and can return 429.
+
+**API keys.** Admins can manage keys at `/api/v1/api-keys` (`POST`, `GET`, `DELETE /{key_id}`). The raw `ak_...` value is
+shown once. A dependency for the `X-Api-Key` header exists in `app/core/security.py`, but no route uses it yet,
+so use bearer tokens to call protected endpoints.
+
 ## Verification Notes
 
 ![Verified](https://img.shields.io/badge/status-stabilized-brightgreen)
@@ -296,14 +351,13 @@ DATABASE_URL=postgresql://user:password@localhost:5432/apexchainx
 
 ```env
 # Authentication
-JWT_SECRET_KEY=your-jwt-secret-here
+SECRET_KEY=your-random-secret-here
 ```
 
 ```env
 # Stellar Blockchain
 STELLAR_NETWORK=testnet
-STELLAR_POOL_SECRET_KEY=your-stellar-secret-key-here
-CONTRACT_EXECUTION_MODE=local
+CONTRACT_EXECUTION_MODE=local_adapter
 ```
 
 ```env

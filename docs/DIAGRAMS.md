@@ -42,99 +42,64 @@ graph TD
 
 ## 2. Request Routing and Middleware Stack
 
-Sequence of middleware layers every inbound HTTP request passes through before reaching a route handler.
+Order in which an inbound request passes through the layers registered in `app/main.py`
+(the last `add_middleware` call is outermost; the payload guard wraps the whole app).
 
 ```mermaid
 graph LR
-    Request([Inbound Request])
-    CORSMiddleware[CORS Middleware]
-    SecurityHeaders[Security Headers\nMiddleware]
-    CorrelationID[Correlation ID\nMiddleware]
-    PayloadSize[Payload Size Guard\nMiddleware]
-    ContentType[Content-Type\nMiddleware]
-    ETag[ETag Middleware]
-    Idempotency[Idempotency\nMiddleware]
-    APIVersion[API Version\nMiddleware]
-    RouteHandler[FastAPI Route Handler]
-
-    Request --> CORSMiddleware --> SecurityHeaders --> CorrelationID --> PayloadSize
-    PayloadSize --> ContentType --> ETag --> Idempotency --> APIVersion --> RouteHandler
+    Request([Inbound Request]) --> PayloadSize[PayloadSizeMiddleware]
+    PayloadSize --> ETag[ETagMiddleware]
+    ETag --> APIVersion[ApiVersionMiddleware]
+    APIVersion --> SecurityHeaders[SecurityHeadersMiddleware]
+    SecurityHeaders --> CORS[CORS]
+    CORS --> Idempotency[IdempotencyMiddleware]
+    Idempotency --> Correlation[CorrelationMiddleware]
+    Correlation --> ContentType[ContentTypeMiddleware]
+    ContentType --> Router[api_router under /api/v1]
 ```
+
+Routers included by `app/api/v1/router.py`: admin, api-keys, block-poller, auth, audit, event-listener,
+indexer, jobs, metrics, oauth, outages, sla, sla disputes, payments, webhooks and wallets.
 
 ---
 
 ## 3. Outage and SLA Lifecycle
 
-Step-by-step flow from outage creation through SLA settlement on-chain.
-
 ```mermaid
 sequenceDiagram
     participant Client
-    participant API as FastAPI BE
+    participant API as outages router
     participant DB as PostgreSQL
-    participant Audit as Audit Log
-    participant SLA as SLA Calculator
-    participant Adapter as Soroban Adapter
-    participant Contract as Soroban Contract
+    participant SLA as SLAContractAdapter
 
-    Client->>API: POST /api/v1/outages (create)
-    API->>DB: Insert outage record
-    API->>Audit: Emit OUTAGE_CREATED event
-    API-->>Client: 201 outage response
-
-    Client->>API: PATCH /api/v1/outages/{id} (resolve, mttr_minutes)
-    API->>DB: Update outage → resolved
-    API->>Audit: Emit OUTAGE_RESOLVED event
-
-    API->>SLA: compute_sla(outage, policy)
-    SLA-->>API: SLA outcome (penalty | reward | compliant)
-
-    API->>DB: Persist SLA result
-    API->>Audit: Emit SLA_COMPUTED event
-
-    alt CONTRACT_EXECUTION_MODE = contract
-        API->>Adapter: trigger_payment(sla_result)
-        Adapter->>Contract: invoke XDR tx
-        Contract-->>Adapter: tx hash
-        Adapter-->>API: payment confirmed
-        API->>DB: Persist payment record
-        API->>Audit: Emit PAYMENT_TRIGGERED event
+    Client->>API: POST /api/v1/outages/ (create)
+    API->>DB: Insert outage
+    Client->>API: POST /api/v1/outages/{id}/resolve (mttr_minutes)
+    API->>DB: Advisory lock, mark resolved
+    API->>SLA: calculate_sla(severity, mttr_minutes)
+    SLA-->>API: status met or violated
+    API->>DB: Store SLA result
+    API->>DB: Create pending payment (reward or penalty)
+    opt status is violated
+        API->>API: trigger sla.violation webhooks
     end
-
-    API-->>Client: Resolved outage + SLA result
+    API-->>Client: {outage, sla, payment}
 ```
+
+A repeat resolve with the same `mttr_minutes` returns the stored result without new side effects.
 
 ---
 
 ## 4. SLA Computation Sub-diagram
 
-Internal logic of the MTTR-based SLA calculator.
-
 ```mermaid
 flowchart TD
-    Start([Outage resolved\nwith mttr_minutes])
-    LoadPolicy[Load SLA Policy\napp/services/sla/config.py]
-    Compare{mttr_minutes vs\npolicy thresholds}
-    Compliant[Outcome: COMPLIANT\nno penalty / no reward]
-    Penalty[Outcome: PENALTY\npenalty_amount computed]
-    Reward[Outcome: REWARD\nreward_amount computed]
-    PersistSLA[Persist SLA Result\nsla_repository.py]
-    EmitAudit[Emit Audit Event\naudit_log.py]
-    TriggerPayment{CONTRACT_EXECUTION_MODE?}
-    LocalAdapter[Local Adapter\nno on-chain tx]
-    SorobanBridge[Soroban Bridge\non-chain settlement]
-    Done([SLA Result Returned])
-
-    Start --> LoadPolicy --> Compare
-    Compare -->|within threshold| Compliant
-    Compare -->|over threshold| Penalty
-    Compare -->|under threshold| Reward
-    Compliant --> PersistSLA
-    Penalty --> PersistSLA
-    Reward --> PersistSLA
-    PersistSLA --> EmitAudit --> TriggerPayment
-    TriggerPayment -->|local| LocalAdapter --> Done
-    TriggerPayment -->|contract| SorobanBridge --> Done
+    Start([severity + mttr_minutes]) --> Load[Load thresholds\napp/services/sla/config.py]
+    Load --> Compare{mttr > threshold?}
+    Compare -->|yes| Penalty[violated: penalty = overtime x penalty_per_minute]
+    Compare -->|no| Reward[met: reward = reward_base x multiplier]
+    Penalty --> Store[Store result, create pending payment]
+    Reward --> Store
 ```
 
 ---
@@ -151,9 +116,9 @@ sequenceDiagram
     participant Breaker as Circuit Breaker
     participant Consumer as Webhook Consumer
 
-    API->>Celery: Enqueue webhook_deliver task\n(event, endpoint, idempotency_key)
+    API->>Celery: Enqueue dispatch_webhook_delivery\n(delivery_id)
     Celery->>Signing: sign_payload(event, secret, version)
-    Signing-->>Celery: X-Apex-Signature-{version}
+    Signing-->>Celery: X-Webhook-Signature + X-Webhook-Signature-Version
 
     loop Retry (up to max_retries)
         Celery->>Breaker: check circuit state
