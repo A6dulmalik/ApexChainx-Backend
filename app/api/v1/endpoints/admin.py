@@ -5,7 +5,7 @@ Soroban SLA calculator contract.  All endpoints require admin role.
 """
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.api.coded_errors import CodedHTTPException
 from app.core.security import require_admin
@@ -31,10 +31,14 @@ def _governance_http_error(exc: GovernanceError) -> CodedHTTPException:
 
 
 class ProposeAdminRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"new_admin_address": "G" + "A" * 55}})
+
     new_admin_address: str
 
 
 class ProposeOperatorRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"new_operator_address": "G" + "A" * 55}})
+
     new_operator_address: str
 
 

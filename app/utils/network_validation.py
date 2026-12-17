@@ -74,6 +74,8 @@ def validate_webhook_url(url: str) -> list[str]:
         raise NetworkValidationError("Webhook URL must use port 80 or 443.")
     if parsed.fragment:
         raise NetworkValidationError("Webhook URL must not contain a fragment.")
+    if parsed.username is not None or parsed.password is not None:
+        raise NetworkValidationError("Webhook URL must not contain credentials.")
 
     if parsed.scheme not in {"http", "https"}:
         raise NetworkValidationError("Webhook URL must use http or https.")

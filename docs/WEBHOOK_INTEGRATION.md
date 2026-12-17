@@ -802,3 +802,11 @@ def verify(secret, raw_body, headers):
 ```
 
 For version 2 also reject timestamps more than 300 seconds old. Fixed vectors: `tests/test_webhook_signing_vectors.py`. Redirects are not followed, so register the final URL.
+
+## Allowed Webhook URLs
+
+- Scheme: `https` (`http` only when `ENVIRONMENT=local`).
+- Port: 80 or 443.
+- No fragment and no `user:password@` part.
+- The host must not resolve to loopback, link-local, multicast, reserved or private addresses. `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` permits private ones.
+- When `WEBHOOK_URL_ALLOWLIST` is set, the URL must start with one of its entries.
