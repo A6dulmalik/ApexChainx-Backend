@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -146,7 +147,7 @@ def list_api_keys_endpoint(
 
     Requires the admin role.
     """
-    keys = list_api_keys(db)
+    keys = list_api_keys(db)[offset : offset + limit]
     items = [
         ApiKeyItem(
             id=k.id,
