@@ -42,6 +42,9 @@ def _validate_ip_address(ip_str: str) -> None:
     except ValueError as exc:
         raise NetworkValidationError(f"Invalid IP address: {ip_str}") from exc
 
+    # ::ffff:127.0.0.1 must be judged as the IPv4 address it reaches.
+    ip_value = getattr(ip_value, "ipv4_mapped", None) or ip_value
+
     if ip_value.is_loopback:
         raise NetworkValidationError("Loopback addresses are not allowed.")
     if ip_value.is_link_local:
@@ -54,6 +57,9 @@ def _validate_ip_address(ip_str: str) -> None:
         raise NetworkValidationError("Reserved IP addresses are not allowed.")
     if ip_value.is_private and not settings.WEBHOOK_ALLOW_PRIVATE_NETWORKS:
         raise NetworkValidationError("Private network addresses are not allowed.")
+    # Covers ranges the flags above miss, such as carrier-grade NAT (100.64.0.0/10).
+    if not ip_value.is_global and not settings.WEBHOOK_ALLOW_PRIVATE_NETWORKS:
+        raise NetworkValidationError("Non-public addresses are not allowed.")
 
 
 def validate_webhook_url(url: str) -> list[str]:

@@ -785,3 +785,20 @@ Log every webhook delivery attempt on the receiver side, including:
 - processing outcome
 
 This log is essential for debugging delivery issues and satisfying audit requirements.
+
+## Verifying Across Signature Versions
+
+Pick the check from `X-Webhook-Signature-Version`; strip the `sha256=` prefix first.
+
+```python
+import hashlib, hmac
+
+def verify(secret, raw_body, headers):
+    version = headers["X-Webhook-Signature-Version"]
+    signature = headers["X-Webhook-Signature"].removeprefix("sha256=")
+    message = raw_body if version == "1" else f"{headers['X-Webhook-Timestamp']}.{raw_body}"
+    expected = hmac.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+```
+
+For version 2 also reject timestamps more than 300 seconds old. Fixed vectors: `tests/test_webhook_signing_vectors.py`. Redirects are not followed, so register the final URL.

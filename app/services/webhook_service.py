@@ -354,7 +354,8 @@ def _attempt_delivery(delivery: WebhookDelivery, webhook: Webhook) -> bool:
         return False
 
     try:
-        with httpx.Client(timeout=10.0) as client:
+        # A redirect could point at an internal address that was never validated.
+        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
             response = client.post(webhook.url, content=payload_str, headers=headers)
         delivery.response_status_code = response.status_code
         delivery.response_body = _scrub_response_body(response.text)
