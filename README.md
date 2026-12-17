@@ -381,6 +381,11 @@ If you discover a security vulnerability:
 2. Email security@apexchainx.com with details
 3. Allow time for the issue to be addressed before public disclosure
 
+## Security Operations
+
+- [docs/SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md)
+- [docs/ACCOUNT_LOCKOUT.md](docs/ACCOUNT_LOCKOUT.md)
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branch conventions, commit style, and PR process.
