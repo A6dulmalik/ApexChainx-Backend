@@ -35,3 +35,11 @@ to prevent tampering with audit records.
 - `code_challenge` method: S256
 - `code_verifier` is compared hashed; never stored in plaintext
 - Enforced for public clients (no client_secret)
+
+## Authorization audit
+
+State-changing routes require a role, except `register`, `login`, `refresh`, `logout` (token in the handler) and the payment `provider-callback` (HMAC and nonce). `tests/test_route_authorization.py` enforces this.
+
+Access is role based. Outages, payments and wallets have no owner or tenant column, so any engineer can read any of them. Per-tenant isolation would need an ownership model first.
+
+To verify: `pytest tests/test_route_authorization.py`.

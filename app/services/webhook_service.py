@@ -408,7 +408,7 @@ def dispatch_delivery(db: Session, delivery_id: UUID) -> None:
             {
                 WebhookDelivery.status: WebhookDeliveryStatus.SENDING,
                 WebhookDelivery.attempt_count: WebhookDelivery.attempt_count + 1,
-                WebhookDelivery.updated_at: datetime.utcnow(),
+                WebhookDelivery.updated_at: datetime.now(UTC).replace(tzinfo=None),
             },
             synchronize_session=False,
         )

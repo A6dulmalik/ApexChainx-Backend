@@ -90,4 +90,4 @@ class PaginatedOutages(BaseModel):
 
 
 class ResolveOutageRequest(BaseModel):
-    mttr_minutes: int
+    mttr_minutes: int = Field(..., ge=0)

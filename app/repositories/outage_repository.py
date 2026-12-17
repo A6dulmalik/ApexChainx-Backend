@@ -376,6 +376,12 @@ class OutageRepository:
             next_status_value = next_status.value if hasattr(next_status, "value") else str(next_status)
             self.validate_status_transition(orm.status, next_status_value)
 
+        resolved_at = update_data.get("resolved_at")
+        if resolved_at is not None and isinstance(orm.detected_at, datetime):
+            detected_at = orm.detected_at if orm.detected_at.tzinfo else orm.detected_at.replace(tzinfo=UTC)
+            if resolved_at < detected_at:
+                raise ValueError("resolved_at cannot be earlier than detected_at")
+
         for key, value in update_data.items():
             if key == "location" and value is not None:
                 setattr(orm, key, value if isinstance(value, dict) else value.model_dump())
