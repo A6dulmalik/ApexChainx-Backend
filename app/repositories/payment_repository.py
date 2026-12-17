@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -165,7 +166,15 @@ class PaymentRepository:
             created_at=datetime.now(UTC),
             confirmed_at=None,
         )
-        return self.create(transaction)
+        try:
+            return self.create(transaction)
+        except IntegrityError:
+            # sla_result_id is unique: a concurrent request created it first.
+            self.db.rollback()
+            existing = self.get_by_sla_result(sla_result.id)
+            if existing:
+                return existing
+            raise
 
     MAX_RETRIES = 3
 

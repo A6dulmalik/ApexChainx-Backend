@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects.postgresql import BIGINT
 
 from app.db.base import Base
@@ -8,6 +8,7 @@ from app.db.base import Base
 
 class PaymentTransactionORM(Base):
     __tablename__ = "payment_transactions"
+    __table_args__ = (Index("ix_payment_transactions_status_created_at", "status", "created_at"),)
 
     id = Column(String, primary_key=True, index=True)
     transaction_hash = Column(String(255), nullable=False, unique=True)

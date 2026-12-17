@@ -90,4 +90,6 @@ class PaginatedOutages(BaseModel):
 
 
 class ResolveOutageRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"example": {"mttr_minutes": 45}})
+
     mttr_minutes: int = Field(..., ge=0)
