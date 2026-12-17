@@ -4,6 +4,7 @@ import time
 from fastapi import Request
 
 from app.core.exceptions import ApexException
+from app.middleware.redaction import redact_text
 from app.utils.correlation_ctx import get_or_generate_correlation_id, set_correlation_id
 from app.utils.logging import get_structured_logger
 
@@ -97,7 +98,7 @@ class CorrelationMiddleware:
                 trace_id=correlation_id,
                 method=request.method,
                 route_template=route_template,
-                error=str(exc),
+                error=redact_text(str(exc)),
                 duration_ms=round(duration_ms, 2),
                 query_hash=query_hash,
                 user_id_hash=user_id_hash,

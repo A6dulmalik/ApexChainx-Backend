@@ -1,5 +1,4 @@
-.PHONY: bootstrap install dev install-dev lint typecheck test cov
-.PHONY: bootstrap install dev install-dev lint typecheck test help format test-cov migrate clean
+.PHONY: bootstrap install dev install-dev lint typecheck test cov help format test-cov migrate clean run
 
 help: ## Show all targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -16,13 +15,10 @@ install:
 dev: install
 	pip install -e ".[dev]"
 
-lint:
+lint: ## Lint with ruff
 	ruff check .
 
-format:
-	ruff format .
-
-typecheck:
+typecheck: ## Type check with mypy
 	mypy app/
 
 test: ## Run tests
@@ -37,6 +33,9 @@ format: ## Format code with ruff
 	ruff format .
 modernize:	## Modernize Python syntax for 3.11+ with pyupgrade
 	pyupgrade --py311-plus $(find . -path './.venv' -prune -o -name '*.py' -print)
+run: ## Run the API with reload
+	uvicorn app.main:app --reload
+
 migrate: ## Run alembic migrations
 	alembic upgrade head
 

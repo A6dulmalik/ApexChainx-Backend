@@ -35,3 +35,7 @@ to prevent tampering with audit records.
 - `code_challenge` method: S256
 - `code_verifier` is compared hashed; never stored in plaintext
 - Enforced for public clients (no client_secret)
+
+## CORS rules
+
+Startup fails if `ALLOWED_ORIGINS` contains `*` or an entry with a path, if `CORS_ALLOWED_METHODS` holds anything but explicit methods, or if `CORS_ALLOWED_HEADERS` contains `*`. Credentials are always allowed, which is why wildcards are refused.
