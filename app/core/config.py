@@ -359,6 +359,15 @@ def validate_critical_settings(config: Settings) -> None:
             "CONTRACT_EXECUTION_MODE must be one of: " + ", ".join(sorted(VALID_CONTRACT_EXECUTION_MODES)) + "."
         )
 
+    # Credentials are always allowed, so "*" and loose origins are unsafe.
+    if any(urlparse(origin).path or urlparse(origin).query for origin in config.ALLOWED_ORIGINS):
+        errors.append("ALLOWED_ORIGINS entries must be scheme://host[:port] with no path or query.")
+    known_methods = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+    if any(method not in known_methods for method in config.CORS_ALLOWED_METHODS):
+        errors.append("CORS_ALLOWED_METHODS must list explicit HTTP methods.")
+    if "*" in config.CORS_ALLOWED_HEADERS:
+        errors.append("CORS_ALLOWED_HEADERS must not contain '*' because credentials are allowed.")
+
     if not config.CELERY_TASK_ALWAYS_EAGER:
         if not config.CELERY_BROKER_URL.strip():
             errors.append("CELERY_BROKER_URL must not be empty when CELERY_TASK_ALWAYS_EAGER is false.")

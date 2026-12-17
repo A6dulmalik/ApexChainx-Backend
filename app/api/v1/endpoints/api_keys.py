@@ -139,6 +139,8 @@ def create_api_key_endpoint(
 def list_api_keys_endpoint(
     current_user: AuthUser = Depends(require_admin),
     db: Session = Depends(get_db),
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List API keys with their status (active, expired or revoked).
 
