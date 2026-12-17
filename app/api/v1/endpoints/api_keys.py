@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -139,12 +140,14 @@ def create_api_key_endpoint(
 def list_api_keys_endpoint(
     current_user: AuthUser = Depends(require_admin),
     db: Session = Depends(get_db),
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """List API keys with their status (active, expired or revoked).
 
     Requires the admin role.
     """
-    keys = list_api_keys(db)
+    keys = list_api_keys(db)[offset : offset + limit]
     items = [
         ApiKeyItem(
             id=k.id,
