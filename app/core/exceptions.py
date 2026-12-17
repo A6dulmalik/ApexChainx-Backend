@@ -127,6 +127,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSON
         detail=detail,
         instance=str(request.url.path),
         fields=fields,
+        error_code="conflict",
     )
     correlation_id = body.get("correlation_id") or get_or_generate_correlation_id()
     return JSONResponse(
@@ -155,6 +156,7 @@ async def pydantic_validation_handler(request: Request, exc: ValidationError) ->
         detail="The request body contains invalid fields.",
         instance=str(request.url.path),
         errors=errors,
+        error_code="validation_error",
     )
     correlation_id = body.get("correlation_id") or get_or_generate_correlation_id()
     return JSONResponse(
