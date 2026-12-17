@@ -1,5 +1,5 @@
 import hashlib
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from sqlalchemy import func
@@ -36,7 +36,7 @@ def record_rate_limit_attempt(
     max_attempts: int,
     window_seconds: int,
 ) -> bool:
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
     _prune_expired(db, now)
     scope_hash = _digest(f"rate:{key}")
     cutoff = now - timedelta(seconds=window_seconds)
@@ -72,7 +72,7 @@ def record_credential_prefix(
     password: str,
     max_prefixes: int,
 ) -> None:
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
     _prune_expired(db, now)
     scope_hash = _digest(f"stuffing:{ip}")
     prefix_hash = _digest(password[:4])
@@ -113,7 +113,7 @@ def record_credential_prefix(
 
 
 def get_credential_prefix_count(db: Session, ip: str, window_seconds: int) -> int:
-    now = datetime.utcnow()
+    now = datetime.now(UTC).replace(tzinfo=None)
     _prune_expired(db, now)
     scope_hash = _digest(f"stuffing:{ip}")
     cutoff = now - timedelta(seconds=window_seconds)

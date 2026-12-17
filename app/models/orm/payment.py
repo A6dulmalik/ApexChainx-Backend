@@ -22,7 +22,7 @@ class PaymentTransactionORM(Base):
     sla_result_id = Column(
         Integer, ForeignKey("sla_results.id", ondelete="SET NULL"), nullable=True, index=True, unique=True
     )
-    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.now(UTC))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     retry_count = Column(Integer, nullable=False, default=0)
     last_retried_at = Column(DateTime(timezone=True), nullable=True)

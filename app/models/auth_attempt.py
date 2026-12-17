@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Column, DateTime, Integer, String, UniqueConstraint
 
@@ -12,4 +12,4 @@ class AuthAttemptLedger(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     scope_hash = Column(String(64), nullable=False, index=True)
     attempt_hash = Column(String(64), nullable=False)
-    occurred_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    occurred_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC).replace(tzinfo=None))
