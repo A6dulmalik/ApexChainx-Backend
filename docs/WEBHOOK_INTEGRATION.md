@@ -785,3 +785,11 @@ Log every webhook delivery attempt on the receiver side, including:
 - processing outcome
 
 This log is essential for debugging delivery issues and satisfying audit requirements.
+
+## Allowed Webhook URLs
+
+- Scheme: `https` (`http` only when `ENVIRONMENT=local`).
+- Port: 80 or 443.
+- No fragment and no `user:password@` part.
+- The host must not resolve to loopback, link-local, multicast, reserved or private addresses. `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` permits private ones.
+- When `WEBHOOK_URL_ALLOWLIST` is set, the URL must start with one of its entries.

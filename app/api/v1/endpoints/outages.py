@@ -557,6 +557,9 @@ def resolve_outage(
                 stored_sla = SLARepository(db).get_by_outage(outage.id)
                 payments = PaymentRepository(db).list_by_outage(outage.id)
                 payment = payments[-1] if payments else None
+                # A first attempt that failed after storing the SLA left no payment; finish it.
+                if payment is None and stored_sla is not None:
+                    payment = PaymentRepository(db).create_for_sla_result(outage.id, stored_sla)
                 return {"outage": outage, "sla": stored_sla, "payment": payment}
 
             audit_log.log("outage_resolved", {"id": outage.id, "mttr": payload.mttr_minutes})
