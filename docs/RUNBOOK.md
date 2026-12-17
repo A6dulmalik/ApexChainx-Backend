@@ -584,3 +584,7 @@ git push origin --force --tags
 | Webhook DLQ spike | P3 – Medium | 30–60 min | Partial (retries) |
 | Contract adapter down | P2 – High | 5–30 min | Yes (local fallback) |
 | Secret leak | P1 – Critical | Immediate rotation + 1–2 hrs cleanup | No |
+
+## Readiness: Celery workers
+
+`/health/readiness` reports `celery_workers`. `warn` means no worker answered a 1 second ping; check the worker process and the broker. The API stays in rotation.

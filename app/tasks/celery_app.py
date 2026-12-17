@@ -1,4 +1,5 @@
 from celery import Celery
+from celery.signals import worker_process_shutdown
 
 from app.core.config import settings
 
@@ -75,3 +76,12 @@ celery_app.conf.update(
         },
     },
 )
+
+
+@worker_process_shutdown.connect
+def _dispose_db_connections(**_kwargs) -> None:
+    """Close pooled connections when a worker process exits."""
+    from app.db.session import audit_engine, engine
+
+    engine.dispose()
+    audit_engine.dispose()

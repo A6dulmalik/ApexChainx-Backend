@@ -4,7 +4,9 @@ Provides REST API for two-step admin and operator transfers on the
 Soroban SLA calculator contract.  All endpoints require admin role.
 """
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
 
 from app.api.coded_errors import CodedHTTPException
@@ -22,6 +24,8 @@ from app.services.contracts.governance_client import (
 )
 
 router = APIRouter()
+
+Reason = Annotated[str | None, Query(max_length=500, description="Why the action is being taken")]
 
 
 def _governance_http_error(exc: GovernanceError) -> CodedHTTPException:
@@ -46,6 +50,7 @@ class ProposeOperatorRequest(BaseModel):
 def api_propose_admin(
     payload: ProposeAdminRequest,
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Initiate a two-step admin transfer on the SLA contract."""
     try:
@@ -57,6 +62,8 @@ def api_propose_admin(
         event_type="governance_propose_admin",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "new_admin": payload.new_admin_address,
             "tx_hash": result["tx_hash"],
         },
@@ -67,6 +74,7 @@ def api_propose_admin(
 @router.post("/accept-admin")
 def api_accept_admin(
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Complete an admin transfer (called by the proposed new admin)."""
     try:
@@ -78,6 +86,8 @@ def api_accept_admin(
         event_type="governance_accept_admin",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "tx_hash": result["tx_hash"],
         },
     )
@@ -87,6 +97,7 @@ def api_accept_admin(
 @router.post("/cancel-admin-proposal")
 def api_cancel_admin_proposal(
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Cancel a pending admin proposal."""
     try:
@@ -98,6 +109,8 @@ def api_cancel_admin_proposal(
         event_type="governance_cancel_admin_proposal",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "tx_hash": result["tx_hash"],
         },
     )
@@ -107,6 +120,7 @@ def api_cancel_admin_proposal(
 @router.post("/renounce-admin")
 def api_renounce_admin(
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Renounce admin role permanently."""
     try:
@@ -118,6 +132,8 @@ def api_renounce_admin(
         event_type="governance_renounce_admin",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "tx_hash": result["tx_hash"],
         },
     )
@@ -128,6 +144,7 @@ def api_renounce_admin(
 def api_propose_operator(
     payload: ProposeOperatorRequest,
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Initiate a two-step operator transfer on the SLA contract."""
     try:
@@ -139,6 +156,8 @@ def api_propose_operator(
         event_type="governance_propose_operator",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "new_operator": payload.new_operator_address,
             "tx_hash": result["tx_hash"],
         },
@@ -149,6 +168,7 @@ def api_propose_operator(
 @router.post("/accept-operator")
 def api_accept_operator(
     current_user=Depends(require_admin),
+    reason: Reason = None,
 ):
     """Complete an operator transfer (called by the proposed new operator)."""
     try:
@@ -160,6 +180,8 @@ def api_accept_operator(
         event_type="governance_accept_operator",
         details={
             "actor": current_user.email,
+            "actor_id": current_user.id,
+            "reason": reason,
             "tx_hash": result["tx_hash"],
         },
     )

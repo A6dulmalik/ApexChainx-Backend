@@ -23,7 +23,7 @@ from app.services.user_cache import UserCache
 if TYPE_CHECKING:
     from app.services.user_cache import UserCache
 
-TOKEN_TTL_SECONDS = 3600
+TOKEN_TTL_SECONDS = settings.AUTH_ACCESS_TOKEN_TTL_SECONDS
 
 logger = logging.getLogger(__name__)
 
