@@ -403,6 +403,10 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — tables and relationships
 - [app/tasks/README.md](app/tasks/README.md) — Celery worker, beat schedule and retries
 
+## Dependency Policy
+
+See [SECURITY.md](SECURITY.md#dependency-updates).
+
 ## Tests
 
 The test suite lives in `tests/`. Key test files:

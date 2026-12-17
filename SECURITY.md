@@ -90,6 +90,21 @@ Downstream users and integrators are notified via:
 
 ---
 
+## Dependency Updates
+
+Dependabot opens update PRs (`.github/dependabot.yml`). For each one:
+
+1. Read the changelog and check for breaking changes.
+2. Require the `PR`, `Quality` and `Dependency audit` workflows to pass.
+3. Merge security fixes first; group routine patch updates weekly.
+4. Do not merge a major version without running the integration tests locally:
+   ```bash
+   docker compose up -d postgres redis
+   pytest tests
+   pip-audit --skip-editable
+   ```
+5. Keep `bcrypt<5` until `passlib` is replaced (see the note in `pyproject.toml`).
+
 ## Scope
 
 The following are **in scope** for vulnerability reports:
