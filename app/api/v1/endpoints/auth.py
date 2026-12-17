@@ -486,6 +486,8 @@ def logout_all_sessions(
     db: Session = Depends(get_db),
 ):
     """Invalidate all active sessions for the current user."""
+    if not rate_limiter.is_allowed(f"logout_all_{current_user.id}"):
+        raise CodedHTTPException(status_code=429, detail="Too many requests. Please try again later.")
     count = AuthStore.logout_all_sessions(current_user.email, db=db)
     return LogoutAllSessionsResponse(
         message=f"Logged out from {count} session(s)",
@@ -539,6 +541,8 @@ def export_my_data(
 
     Returns a streaming gzip tarball containing user data and audit log entries.
     """
+    if not rate_limiter.is_allowed(f"gdpr_export_{current_user.id}"):
+        raise CodedHTTPException(status_code=429, detail="Too many requests. Please try again later.")
     from fastapi.responses import StreamingResponse
 
     from app.services.gdpr import export_user_data
@@ -575,6 +579,8 @@ def erase_my_data(
     Personal data is pseudonymised and all active sessions are revoked.
     Returns 202 Accepted with a job id for tracking.
     """
+    if not rate_limiter.is_allowed(f"gdpr_erase_{current_user.id}"):
+        raise CodedHTTPException(status_code=429, detail="Too many requests. Please try again later.")
     from app.services.gdpr import erase_user_data
 
     repo = UserRepository(db)
@@ -703,6 +709,8 @@ def revoke_token(
 ):
     """Revoke the current access token. Subsequent requests with this token
     will receive 401 'Token revoked' response."""
+    if not rate_limiter.is_allowed(f"revoke_token_{current_user.id}"):
+        raise CodedHTTPException(status_code=429, detail="Too many requests. Please try again later.")
     from app.services.auth_store import TOKEN_TTL_SECONDS
 
     try:

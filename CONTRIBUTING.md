@@ -542,6 +542,19 @@ cargo test
 cargo test -- --nocapture
 ```
 
+### Test types and markers
+
+| Scope | Command |
+|---|---|
+| Unit and integration | `pytest tests --ignore=tests/benchmarks --ignore=tests/chaos --ignore=tests/properties` |
+| Needs Postgres | `docker compose up -d postgres && pytest -m postgres` |
+| Needs Redis | `docker compose up -d redis && pytest -m redis` |
+| Property based | `pytest tests/properties` |
+| Benchmarks | `pytest tests/benchmarks` |
+| Chaos | `pytest tests/chaos` |
+
+A marked test is skipped, not failed, when its service is unreachable (see `tests/conftest.py`).
+
 ## 📚 Documentation Guidelines
 
 - Use **clear, concise language**

@@ -80,10 +80,15 @@ class AuditLogService:
             db.commit()
         self._last_hash = entry_hash
 
-    def list(self) -> list[dict[str, Any]]:
+    def list(self, limit: int | None = None, offset: int = 0) -> list[dict[str, Any]]:
         factory = AuditSessionLocal if settings.DATABASE_AUDIT_URL else self.db_session_factory
         with factory() as db:
-            entries = db.query(AuditLogORM).order_by(desc(AuditLogORM.id)).all()
+            query = db.query(AuditLogORM).order_by(desc(AuditLogORM.id))
+            if offset:
+                query = query.offset(offset)
+            if limit is not None:
+                query = query.limit(limit)
+            entries = query.all()
             return [
                 {
                     "id": entry.id,
