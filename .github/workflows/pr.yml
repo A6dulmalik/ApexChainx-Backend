@@ -27,7 +27,6 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.11"
-  POSTGRES_DB: apexchainx
   # Deterministic stand-ins so the suite does not depend on a developer's .env.
   # None of these are real credentials; the only secret on the job is
   # postgres' own throwaway password.
@@ -48,11 +47,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+          POSTGRES_DB: apexchainx
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d ${{ env.POSTGRES_DB }}"
+          --health-cmd "pg_isready -U postgres -d apexchainx"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -99,7 +98,7 @@ jobs:
 
       - name: Apply migrations
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
         run: alembic upgrade head
 
       - name: Test
@@ -112,7 +111,7 @@ jobs:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/0
           USE_REDIS_RATE_LIMITER: "false"
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
           REDIS_URL: redis://localhost:6379/0
         run: |
           pytest tests \
@@ -143,7 +142,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+          POSTGRES_DB: apexchainx
         ports:
           - 5432:5432
         options: >-
@@ -194,11 +193,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+          POSTGRES_DB: apexchainx
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d ${{ env.POSTGRES_DB }}"
+          --health-cmd "pg_isready -U postgres -d apexchainx"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -220,7 +219,7 @@ jobs:
 
       - name: Apply migrations
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
         run: alembic upgrade head
 
       - name: Property-based tests
@@ -231,7 +230,7 @@ jobs:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/0
           USE_REDIS_RATE_LIMITER: "false"
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
           REDIS_URL: redis://localhost:6379/0
         run: pytest tests/properties -ra
 
