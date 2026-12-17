@@ -9,6 +9,8 @@ from redis import Redis
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from app.core.config import settings
+
 
 @dataclass
 class ComponentStatus:
@@ -107,6 +109,19 @@ def _revocation_store_ping(redis_url: str) -> ComponentStatus:
     return status
 
 
+def _celery_worker_ping() -> ComponentStatus:
+    """Report whether any Celery worker answers. Degrades only: the API still serves."""
+    if settings.CELERY_TASK_ALWAYS_EAGER:
+        return ComponentStatus("celery_workers", "ok", {"mode": "eager"})
+    try:
+        from app.tasks.celery_app import celery_app
+
+        replies = celery_app.control.ping(timeout=1.0)
+    except Exception as exc:
+        return ComponentStatus("celery_workers", "warn", {"error": str(exc)})
+    return ComponentStatus("celery_workers", "ok" if replies else "warn", {"workers": len(replies)})
+
+
 def build_readiness_report(
     engine: Engine, audit_engine: Engine, redis_url: str, dlq_warn_threshold: int = 1000
 ) -> dict:
@@ -123,6 +138,7 @@ def build_readiness_report(
         _dlq_depth(engine, dlq_warn_threshold),
         _audit_db_ping(audit_engine),
         _revocation_store_ping(redis_url),
+        _celery_worker_ping(),
     ]
 
     overall = "ok"

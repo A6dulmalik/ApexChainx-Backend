@@ -134,6 +134,7 @@ class Settings(BaseSettings):
 
     # Auth rate limiting settings
     AUTH_MAX_FAILED_ATTEMPTS: int = 5  # Max failed login attempts before lockout
+    AUTH_ACCESS_TOKEN_TTL_SECONDS: int = 3600  # access token lifetime
     AUTH_LOCKOUT_DURATION_MINUTES: int = 15  # Lockout duration in minutes
     AUTH_RATE_LIMIT_REQUESTS: int = 10  # Max requests per window
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 300  # Rate limit window in seconds
@@ -373,6 +374,8 @@ def validate_critical_settings(config: Settings) -> None:
         errors.append("BLOCK_POLLER_BATCH_SIZE must be > 0.")
     if config.BLOCK_POLLER_DB_BATCH_SIZE <= 0:
         errors.append("BLOCK_POLLER_DB_BATCH_SIZE must be > 0.")
+    if not 60 <= config.AUTH_ACCESS_TOKEN_TTL_SECONDS <= 86400:
+        errors.append("AUTH_ACCESS_TOKEN_TTL_SECONDS must be between 60 and 86400.")
     if config.BLOCK_POLLER_CACHE_TTL_SECONDS <= 0:
         errors.append("BLOCK_POLLER_CACHE_TTL_SECONDS must be > 0.")
     if config.BLOCK_POLLER_HORIZON_TIMEOUT_SECONDS <= 0:
