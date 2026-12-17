@@ -27,7 +27,6 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.11"
-  POSTGRES_DB: apexchainx
   # Deterministic stand-ins so the suite does not depend on a developer's .env.
   # None of these are real credentials; the only secret on the job is
   # postgres' own throwaway password.
@@ -48,11 +47,20 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+          POSTGRES_DB: apexchainx
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d ${{ env.POSTGRES_DB }}"
+          --health-cmd "pg_isready -U postgres -d apexchainx"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -64,6 +72,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          # Caches pip downloads and wheels, keyed on pyproject.toml.
           cache: pip
           # Single source of truth for pinned versions: pyproject pins the
           # runtime deps and carries the dev extra (pytest, ruff, mypy,
@@ -89,7 +98,7 @@ jobs:
 
       - name: Apply migrations
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
         run: alembic upgrade head
 
       - name: Test
@@ -102,7 +111,7 @@ jobs:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/0
           USE_REDIS_RATE_LIMITER: "false"
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
           REDIS_URL: redis://localhost:6379/0
         run: |
           pytest tests \
@@ -122,6 +131,56 @@ jobs:
           path: coverage.xml
           retention-days: 7
 
+  migration-smoke:
+    name: Migration smoke test
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apexchainx
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - name: Upgrade a clean database
+        run: alembic upgrade head
+      - name: Database is at head
+        run: alembic current | grep "(head)"
+
+  openapi-drift:
+    name: OpenAPI schema drift
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - name: Compare schema with docs/openapi.snapshot.json
+        run: python scripts/openapi_diff.py
+
   nightly:
     name: Nightly (property, benchmark, chaos)
     if: github.event_name == 'schedule'
@@ -134,11 +193,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+          POSTGRES_DB: apexchainx
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d ${{ env.POSTGRES_DB }}"
+          --health-cmd "pg_isready -U postgres -d apexchainx"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -160,7 +219,7 @@ jobs:
 
       - name: Apply migrations
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
         run: alembic upgrade head
 
       - name: Property-based tests
@@ -171,7 +230,7 @@ jobs:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/0
           USE_REDIS_RATE_LIMITER: "false"
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/${{ env.POSTGRES_DB }}
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apexchainx
           REDIS_URL: redis://localhost:6379/0
         run: pytest tests/properties -ra
 

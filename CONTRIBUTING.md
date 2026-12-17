@@ -542,6 +542,10 @@ cargo test
 cargo test -- --nocapture
 ```
 
+### What CI runs
+
+The `PR` workflow runs tests against Postgres and Redis services, applies every migration to a clean database, and compares the API schema with `docs/openapi.snapshot.json`. After an intentional API change run `make openapi-update` and commit the snapshot.
+
 ### Test types and markers
 
 | Scope | Command |
