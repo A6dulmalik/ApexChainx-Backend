@@ -168,6 +168,7 @@ async def apex_exception_handler(request: Request, exc: ApexException) -> JSONRe
             "error_code": getattr(exc, "error_code", "domain_error"),
             **(getattr(exc, "extra", None) or {}),
             **({"fields": fields} if fields else {}),
+            **({"errors": exc.errors} if getattr(exc, "errors", None) else {}),
         },
         media_type="application/problem+json",
         headers={"X-Correlation-ID": correlation_id},
