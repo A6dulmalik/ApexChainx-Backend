@@ -106,3 +106,30 @@ Example:
   reconciliation endpoint for manual status changes.
 - **Index**: migration `0033_block_poller_pending_hash_index` adds the partial
   pending-hash index used by the batched update.
+
+## Poller health states
+
+`GET /api/v1/block-poller/health` reports one of three states.
+
+| State | HTTP | Meaning |
+|---|---|---|
+| `ok` | 200 | No pending payment is older than 300 seconds |
+| `warn` | 200 | The oldest unconfirmed `pending` payment is older than 300 seconds |
+| `down` | 503 | The payment table could not be read |
+
+```bash
+curl -s http://localhost:8000/api/v1/block-poller/health
+```
+
+## Operational limits
+
+| Setting | Default |
+|---|---|
+| `BLOCK_POLLER_ENABLED` | `false` |
+| `BLOCK_POLLER_INTERVAL_SECONDS` | 15 |
+| `BLOCK_POLLER_BATCH_SIZE` | 20 |
+| `BLOCK_POLLER_MAX_RETRIES` | 3 |
+| `BLOCK_POLLER_RATE_LIMIT_REQUESTS` per `BLOCK_POLLER_RATE_LIMIT_WINDOW_SECONDS` | 10 per 1s |
+| `BLOCK_POLLER_MAX_PAYLOAD_BYTES` | 5242880 |
+
+The beat schedule in `app/tasks/celery_app.py` runs `poll_stellar_blocks` every `BLOCK_POLLER_INTERVAL_SECONDS`.

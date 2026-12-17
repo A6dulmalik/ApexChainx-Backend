@@ -403,6 +403,25 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — tables and relationships
 - [app/tasks/README.md](app/tasks/README.md) — Celery worker, beat schedule and retries
 
+## Release and Deploy Checklist
+
+1. Validate configuration. The app calls `validate_critical_settings` at import, so this fails fast on a bad environment:
+   ```bash
+   python -c "import app.main"
+   ```
+2. Back up the database, then apply migrations:
+   ```bash
+   alembic upgrade head
+   alembic current
+   ```
+3. Deploy the API, then the Celery worker and beat (see [app/tasks/README.md](app/tasks/README.md)).
+4. Smoke test:
+   ```bash
+   curl -fsS http://localhost:8000/health/liveness
+   curl -fsS http://localhost:8000/health/readiness
+   ```
+5. Roll back: redeploy the previous image. Only run `alembic downgrade <revision>` if the old code cannot run against the new schema, and check that migration's `downgrade()` first.
+
 ## Tests
 
 The test suite lives in `tests/`. Key test files:
