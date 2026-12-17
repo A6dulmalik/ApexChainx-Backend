@@ -403,6 +403,10 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — tables and relationships
 - [app/tasks/README.md](app/tasks/README.md) — Celery worker, beat schedule and retries
 
+## Dependency Policy
+
+See [SECURITY.md](SECURITY.md#dependency-updates).
+
 ## Release and Deploy Checklist
 
 1. Validate configuration. The app calls `validate_critical_settings` at import, so this fails fast on a bad environment:
