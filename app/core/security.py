@@ -12,6 +12,7 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from app.core.config import settings as app_settings
+from app.core.logging_config import set_log_user
 from app.db.session import get_db
 from app.models.auth import AuthUser
 from app.models.enums import Role
@@ -133,6 +134,9 @@ def get_current_user(
             user_orm = repo.get_by_id(user_id)
             if user_orm:
                 user = user_orm_to_pydantic(user_orm)
+                user_label = user.email or user.id
+                set_log_user(user_label)
+                request.state.log_user = user_label
                 request.state.user = user
                 return user
 
@@ -141,8 +145,11 @@ def get_current_user(
     user = AuthStore.get_user_for_token(token, db=db)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
-    # Stamp the authenticated actor so CorrelationMiddleware can attribute
-    # access logs with a user_id_hash.
+    # Populate structured logging context and stamp the authenticated actor so
+    # CorrelationMiddleware can attribute access logs.
+    user_label = user.email or user.id
+    set_log_user(user_label)
+    request.state.log_user = user_label
     request.state.user = user
     return user
 
@@ -200,11 +207,14 @@ def get_current_user_or_service(
             raise HTTPException(status_code=401, detail="API key has been revoked")
         if key.expires_at is not None and key.expires_at.replace(tzinfo=None) < datetime.now(UTC).replace(tzinfo=None):
             raise HTTPException(status_code=401, detail="API key has expired")
+        actor_label = f"service:{key.id}"
+        set_log_user(actor_label)
+        request.state.log_user = actor_label
         # Stamp the service actor (by key id) for access-log attribution.
         request.state.user = SimpleNamespace(id=key.id)
         return {
             "actor_type": "service",
-            "actor_id": f"service:{key.id}",
+            "actor_id": actor_label,
             "key_id": key.id,
             "scopes": key.scopes or [],
         }

@@ -1,19 +1,29 @@
 import json
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
+from app.core.logging_config import JsonFormatter, configure_logging
 from app.utils.correlation_ctx import get_correlation_id
 
 
 class StructuredLogger:
-    """Structured logger that includes correlation IDs and consistent formatting."""
+    """Structured logger that emits standardized JSON fields.
+
+    Each record's message is a JSON object, so callers that read the raw log
+    message still get a structured payload. Request fields (``request_id``,
+    ``correlation_id``, ``user``, ``route``) are read from the request logging
+    context at format time, so callers do not need to pass them for every log
+    line. Explicit keyword arguments are emitted as top-level fields and
+    override context values when present.
+    """
 
     def __init__(self, name: str):
         self.logger = logging.getLogger(name)
 
-    def _format_message(self, level: str, message: str, **kwargs) -> str:
+    def _format_message(self, level: str, message: str, **kwargs: Any) -> str:
         """Format a log message with structured context."""
-        log_entry = {
+        log_entry: dict[str, Any] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": level,
             "message": message,
@@ -30,38 +40,52 @@ class StructuredLogger:
             if key not in log_entry:
                 log_entry[key] = value
 
-        return json.dumps(log_entry)
+        return json.dumps(log_entry, default=str)
 
-    def debug(self, message: str, **kwargs):
+    def _emit(
+        self,
+        log_level: int,
+        level_name: str,
+        message: str,
+        *,
+        exc_info: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        payload = self._format_message(level_name, message, **kwargs)
+        self.logger.log(log_level, payload, extra={"structured_fields": kwargs}, exc_info=exc_info)
+
+    def debug(self, message: str, **kwargs: Any) -> None:
         """Log a debug message."""
-        self.logger.debug(self._format_message("DEBUG", message, **kwargs))
+        self._emit(logging.DEBUG, "DEBUG", message, **kwargs)
 
-    def info(self, message: str, **kwargs):
+    def info(self, message: str, **kwargs: Any) -> None:
         """Log an info message."""
-        self.logger.info(self._format_message("INFO", message, **kwargs))
+        self._emit(logging.INFO, "INFO", message, **kwargs)
 
-    def warning(self, message: str, **kwargs):
+    def warning(self, message: str, **kwargs: Any) -> None:
         """Log a warning message."""
-        self.logger.warning(self._format_message("WARNING", message, **kwargs))
+        self._emit(logging.WARNING, "WARNING", message, **kwargs)
 
-    def error(self, message: str, **kwargs):
+    def error(self, message: str, **kwargs: Any) -> None:
         """Log an error message."""
-        self.logger.error(self._format_message("ERROR", message, **kwargs))
+        self._emit(logging.ERROR, "ERROR", message, **kwargs)
 
-    def critical(self, message: str, **kwargs):
+    def critical(self, message: str, **kwargs: Any) -> None:
         """Log a critical message."""
-        self.logger.critical(self._format_message("CRITICAL", message, **kwargs))
+        self._emit(logging.CRITICAL, "CRITICAL", message, **kwargs)
 
-    def exception(self, message: str, **kwargs):
+    def exception(self, message: str, **kwargs: Any) -> None:
         """Log an exception with traceback."""
-        kwargs["exception"] = True
-        self.logger.error(self._format_message("ERROR", message, **kwargs))
+        kwargs.setdefault("exception", True)
+        self._emit(logging.ERROR, "ERROR", message, exc_info=True, **kwargs)
 
 
 def get_structured_logger(name: str) -> StructuredLogger:
     """Get a structured logger instance."""
     return StructuredLogger(name)
 
+
+__all__ = ["StructuredLogger", "get_structured_logger", "JsonFormatter", "configure_logging"]
 
 # Create default structured loggers for common modules
 api_logger = get_structured_logger("api")

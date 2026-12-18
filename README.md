@@ -219,6 +219,18 @@ alembic upgrade head
 
 A migration verification helper is available at `tests/test_verify_migrations.py` to validate the Alembic chain and confirm the database matches the head revision.
 
+### Seed Demo Data (Local)
+
+After migrations, load deterministic sample outages, SLA results, and payments for demos:
+
+```bash
+python scripts/seed_data.py --dry-run   # show what will be created
+python scripts/seed_data.py             # seed (idempotent; skips existing seed rows)
+python scripts/seed_data.py --reset     # replace seed rows only
+```
+
+The script refuses to run when `ENVIRONMENT=production` (or `prod`) unless `--force` is passed. Seed outage IDs start with `seed-outage-`.
+
 ### Start the API
 
 ```bash
@@ -260,6 +272,18 @@ curl -s http://localhost:8000/health/readiness
 
 `.env` may only contain settings declared in `app/core/config.py`: unknown keys stop startup.
 `LOG_LEVEL`, `LOG_FORMAT` and `OTEL_*` are read from the process environment, so export them in your shell instead.
+
+### Post-Deploy Smoke Test
+
+Run the smoke script against a deployed API to verify health, auth, outage creation, SLA computation, and read paths:
+
+```bash
+python scripts/smoke_test.py --base-url http://localhost:8000
+# or reuse an existing account:
+python scripts/smoke_test.py --base-url https://api.apexchainx.com --email smoke@example.com --password '<password>'
+```
+
+The script prints `PASS`/`FAIL` per step and exits non-zero on failure. It never prints tokens or passwords. Each run creates one `smoke-*` outage; delete it with an admin token if needed.
 
 ## Authentication
 
@@ -398,6 +422,7 @@ All contributions must target a feature branch. Direct pushes to  are not accept
 ## Additional Documentation
 
 - [docs/API.md](docs/API.md) — full API reference with request/response examples
+- [docs/API_VERSIONING.md](docs/API_VERSIONING.md) — API versioning and deprecation policy
 - [docs/CONFIG_REFERENCE.md](docs/CONFIG_REFERENCE.md) — settings, environment loading and startup validation
 - [docs/IDEMPOTENCY.md](docs/IDEMPOTENCY.md) — `Idempotency-Key` scope, TTL and conflict semantics
 - [docs/STELLAR_INTEGRATION.md](docs/STELLAR_INTEGRATION.md) — Soroban contract integration and payment flow
@@ -463,8 +488,12 @@ pytest tests/test_outage_lifecycle.py -v
 
 | Middleware | File | Behaviour |
 |-----------|------|-----------|
-| Correlation ID | `app/middleware/correlation.py` | Injects `X-Correlation-ID` header on every request and response |
+| Correlation ID | `app/middleware/correlation.py` | Injects `X-Correlation-ID` header and request logging context on every request |
 | Payload size guard | `app/middleware/payload_size.py` | Enforces a cumulative payload size limit; rejects oversized requests |
+
+## Structured Logging
+
+`app/core/logging_config.py` emits standardized log records. With `LOG_FORMAT=json`, each line is one JSON object. Every record includes `timestamp`, `level`, `message`, `logger`, `service`, `request_id`, `correlation_id`, `user`, and `route`. `request_id` mirrors `correlation_id` for compatibility. The correlation middleware fills the request fields; auth dependencies fill `user` (user email/id or `service:<key_id>`). Use `get_structured_logger(__name__)` from `app/utils/logging.py` for application logs.
 
 ## Error responses
 
